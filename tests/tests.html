@@ -1,0 +1,21 @@
+<!DOCTYPE html><meta charset="utf-8"><title>tests</title><pre id="out"></pre>
+<script src="../data/sim-data.js"></script><script src="../src/core.js"></script>
+<script>
+const out = [], ok = (name, c) => out.push((c ? 'PASS ' : 'FAIL ') + name);
+const near = (a, b) => Math.abs(a - b) < 1e-6;
+ok('反矩陣', near(Core.inverse([[2, 0], [0, 4]])[1][1], 0.25));
+const r0 = Core.run(SIM, SIM.enterprises[0]);
+ok('DANP 權重和為 1', near(r0.w.reduce((a, b) => a + b), 1) && r0.w.every(x => x > 0));
+ok('關係度總和為 0', near(r0.dm.relation.reduce((a, b) => a + b), 0));
+ok('Q 介於 0 與 1', r0.vk.Q.every(q => q >= 0 && q <= 1));
+ok('ABC 成本', near(r0.cost[0], 101));
+SIM.enterprises.forEach(e => {
+  const p = Core.run(SIM, e).plan;
+  ok(e.name + ' 不超預算與耗能', p.cost <= e.budget && p.energy <= e.energy);
+  ok(e.name + ' 符合治理門檻', p.x.every((v, k) => !v || SIM.governance[k] >= e.gov));
+  ok(e.name + ' 符合相依限制', !p.x[2] || p.x[1] === 1);
+  out.push('  → ' + SIM.alternatives.filter((_, k) => p.x[k]).join('、') + ' | 偏差 ' + p.dev.map(d => +d.toFixed(2)));
+});
+ok('預算為 0 時不導入', Core.run(SIM, { ...SIM.enterprises[0], budget: 0 }).plan.x.every(v => !v));
+document.getElementById('out').textContent = out.join('\n');
+</script>
